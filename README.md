@@ -8,7 +8,6 @@ The code provides a complete workflow, including the Delay-and-Sum (DAS) algorit
 - **Datasets:** Sample raw thermoacoustic data are provided for human finger-joint and phantom cases.
 - **Reconstruction:** Run BoneArtifactSuppression.m in MATLAB.
 - **Enhancement:** This main script sequentially performs the Delay-and-Sum (DAS) initial image formation, bone boundary delineation and mask generation, and finally produces the artifact-suppressed images.
-- 
 - This work is associated with the paper **"A Preliminary Study of Osteoarthritis Evaluation Using Microwave‑induced Thermoacoustic Imaging with Bone Artifact Suppression"** conducted at the **Chongqing University of Posts and Telecommunications (CQUPT)**.
 
 THIS CODE IS PROVIDED FOR ACADEMIC RESEARCH PURPOSES ONLY, ON AN "AS IS" BASIS. THE AUTHOR MAKES NO REPRESENTATIONS OR WARRANTIES OF ANY KIND CONCERNING ITS COMPLETENESS, ACCURACY, OR FITNESS FOR A PARTICULAR PURPOSE. USERS ASSUME ALL RISKS ASSOCIATED WITH ITS USE. THE AUTHOR SHALL NOT BE LIABLE FOR ANY LOSS OR DAMAGE ARISING FROM THE USE OF THIS CODE.IF YOU ARE PUBLISHING ANY WORK WHERE THIS CODE OR A VARIANT OF IT HAS BEEN USED, PLEASE REMEMBER THAT IT WAS OBTAINED FREE OF CHARGE. WE KINDLY ASK THAT YOU REFERENCE OUR PAPER IN THE PUBLICATION.
