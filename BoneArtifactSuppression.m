@@ -1,27 +1,40 @@
 close all;
 clear;
-clc; 
-
+clc;
+%% Data Reading 
 folderpath = uigetdir();
+f_end = 1;                                        %Number of averaging frames
 
-f_end = 50; %平均次数
-w = 0.1;
-
-
-files=dir(fullfile(folderpath,'*.dat*'));
+files=dir(fullfile(folderpath,'*.dat*'));         % Read all files with the suffix .dat under the folder
 numfiles=min(f_end,length(files));
 selectedfiles=files(1:numfiles);
+datae_128 = [];                                   % Initialize a 3D array to store multi-frame raw data
 
-for i=1:numfiles
+
+%% Read dat files and restore channel order
+for i=1:numfiles                                  % Iteratively read each dat file
     filepath=fullfile(folderpath,selectedfiles(i).name);
+    fid = fopen(filepath,'rb');
+    [data1,data_size] = fread(fid,inf,'int16');
+    dot_num = data_size/256;
+    ch_num = 256;
+    sinogram_R = zeros(dot_num,ch_num);
+    index=0;
     
-    datae_128(i,:,:)= trans_data_128(filepath);
-    fclose('all');
+    for ii=1:data_size/256
+        for j=2:2:256                             % Deinterleave odd and even channels to recover the channel sequence
+              sinogram_R(ii,j) = data1(index+2);
+              sinogram_R(ii,j-1) = data1(index+1);
+              index=index+2;
+        end
+    end
+    fclose(fid);    
+    datae_128(i,:,:) = sinogram_R;                % Save the data of the current file into the 3D array
 end
 
 
-
-[num,n0,m0] = size(datae_128);                      
+%% Multi-frame RF signal averaging and smoothing denoising
+[num,n0,m0] = size(datae_128);
 datae=zeros(n0,m0);
 for n = 1:num
     for i = 1:n0
@@ -31,33 +44,25 @@ for n = 1:num
     end
 end
 datae=datae/f_end;
-
-
+ 
 for channel = 1:size(datae, 2)
-    smoothedData = smoothdata(datae(:, channel), 'movmean',5); % Number of averaging frames
-    datae(:, channel) = smoothedData; % Smooth data with moving average; other smoothing methods are optional
+    smoothedData = smoothdata(datae(:, channel), 'movmean',5);
+    datae(:, channel) = smoothedData;
 end
 
 
-
-
+%% Reconstruction parameter configuration
 nd=128;                         % total number of detectors
 delay=0;                        % number of points delayed when you record the
-xc=0; yc=0;  %   -x_left_move  -y_up_move
-x1=xc-30; x2=xc+30;         % image area in X direction
-y1=yc-30; y2=yc+30;         % image area in Y direction
-xd=0.2;  yd=0.2;            % image resolution selection. When searching 0.05
-                            % reconstruction radius, suggested value is 0.2. After
-                            % getting the reconstruction radius, 0.02
-                            % recommended
-R0=69; R0d=1; ntry=1;     
- 
-
-v0=1.40; v0d=0.01; vtry=1;     % ultrasound velocity
-
-ntime=0.025;                     % ntime=1/f; f is sampling rate (in MHz)
-
-
+xc=0; yc=0;                     % -x_left_move  -y_up_move
+x1=xc-30; x2=xc+30;             % image area in X direction
+y1=yc-30; y2=yc+30;             % image area in Y direction
+xd=0.2;  yd=0.2;                % image resolution selection. When searching 0.05
+                                % reconstruction radius, suggested value is 0.2. After etgting the reconstruction radius, 0.02 recommended
+R0= 73; R0d= 1; ntry= 1;     
+v0=1.495; v0d=0.01; vtry=1;     % ultrasound velocity
+ntime=0.025;                    % ntime=1/f; f is sampling rate (in MHz)
+w = 0.1;                        % Artifact suppression weighting factor
 nx=floor((x2-x1)/xd)+1;
 ny=floor((y2-y1)/yd)+1;
 xlabel=x1:xd:x2;
@@ -73,7 +78,7 @@ smu = 0;
  end
 
 
-
+%% Original DAS delay-and-sum reconstruction
 for vtryy = 1:vtry
     for ntryy=1:ntry
         pics=zeros(ny,nx);
@@ -96,7 +101,7 @@ for vtryy = 1:vtry
                     end
                 end
             end
-            
+    pics = max(pics(:)) - pics;                            %%Uncomment this section when processing phantom data.     
     figure;
     pics=flipud(pics);
     pics=fliplr(pics);
@@ -107,27 +112,24 @@ for vtryy = 1:vtry
     end
 end
 
+
+%% Manually draw bone ROI and generate binary mask
 x_limit = xlim ;                                 
 y_limit = ylim ;
 [y_num,x_num] = size(pics);
-
-
-
 
 figure
 imagesc(xlabel,ylabel,pics);
 colorbar;
 colormap(gray);
 title(sprintf('Bone ROI selection'));
-
 disp("Please select the bone region!") ;
 ROI_bone = drawpolygon('color','r') ;         %Manually select the target tissue region and save boundary coordinates
 ROI_coordinate_bone = ROI_bone.Position ;          
 disp("ROI finish!"); 
-
 pics_ROI_bone = zeros(y_num,x_num); 
 
-for y_p = 1 : y_num                          %Generate binary mask for selected ROI: 1 inside ROI, 0 outside
+for y_p = 1 : y_num                           %Generate binary mask for selected ROI: 1 inside ROI, 0 outside
     for x_p = 1 : x_num
         x_coordinate = x_p * xd + x_limit(1);
         y_coordinate = y_p * yd + y_limit(1);
@@ -137,7 +139,6 @@ for y_p = 1 : y_num                          %Generate binary mask for selected 
         end
     end
 end
-
 
 figure
 imagesc(xlabel,ylabel,pics_ROI_bone);
@@ -150,7 +151,7 @@ pics_ROI_bone=fliplr(pics_ROI_bone);
 ROI_coordinate_bone=-1*ROI_coordinate_bone;
 
 
-
+%% Weighted DAS reconstruction for bone artifact suppression
 for vtryy = 1:vtry
     for ntryy=1:ntry
         pics_new=zeros(ny,nx);
@@ -198,9 +199,9 @@ for vtryy = 1:vtry
                 end
             end
             
-    h = fspecial('average', [5 5]); % 5×5 averaging filter kernel
+    h = fspecial('average', [5 5]);                      % 5×5 averaging filter kernel
     pics_ok = imfilter(pics_new, h, 'replicate');
-            
+    pics_ok = max(pics_ok(:)) - pics_ok;               %%Uncomment this section when processing phantom data.       
     figure;
     pics_ok=flipud(pics_ok);
     pics_ok=fliplr(pics_ok);
